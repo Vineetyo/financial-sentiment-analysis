@@ -12,6 +12,22 @@ NEWS_API_KEY = os.getenv("NEWS_API_KEY", "")
 # NEWS_API_KEY = "d1a1596b0fe0487cbc76ffed2e390b55"  # Set your NewsAPI key here (https://newsapi.org/)
 NEWS_API_URL = "https://newsapi.org/v2/everything"
 
+# ─── Scraper Configuration ───────────────────────────────────────────
+SCRAPER_DELAY_MIN = 1.0    # Minimum delay between requests (seconds)
+SCRAPER_DELAY_MAX = 3.0    # Maximum delay between requests (seconds)
+SCRAPER_MAX_RESULTS_PER_SOURCE = 20
+SCRAPER_TIMEOUT = 15       # Request timeout (seconds)
+USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:124.0) Gecko/20100101 Firefox/124.0",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
+]
+
+# ─── REST API Configuration ──────────────────────────────────────────
+API_HOST = "0.0.0.0"
+API_PORT = 5000
+OUTPUT_DIR = "output"
 # ─── Model Configuration ─────────────────────────────────────────────
 # Primary: FinBERT (best accuracy for financial text)
 FINBERT_MODEL = "ProsusAI/finbert"

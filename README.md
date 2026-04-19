@@ -1,6 +1,6 @@
 # 📈 Financial Sentiment Analysis System
 
-An intelligent system that analyzes financial news to determine stock market sentiment using **FinBERT** — a transformer model trained specifically on financial text. It classifies articles as positive, negative, or neutral, generates trading signals, and visualizes results through an interactive dashboard.
+An intelligent system that analyzes financial news to determine stock market sentiment using **FinBERT** — a transformer model trained specifically on financial text. It classifies articles as positive, negative, or neutral, generates trading signals, and provides access via a CLI, an interactive dashboard, and a **REST API with dynamic Web Scraping**.
 
 ---
 
@@ -8,20 +8,27 @@ An intelligent system that analyzes financial news to determine stock market sen
 
 ```
 ┌──────────────┐      ┌───────────────────┐        ┌──────────────────┐     ┌─────────────┐
-│    Data       │     │    Sentiment       │      │     Signal        │     │  Dashboard   │
-│  Collection   │────▶│    Analysis        │────▶│   Generation      │────▶│ (Streamlit)  │
-│  (NewsAPI)    │     │   (FinBERT)        │      │  BUY/SELL/HOLD    │     │              │
-└──────────────┘     └───────────────────┘        └──────────────────┘     └─────────────┘
+│ Web Scraping │      │ Data Preprocessing│        │    Sentiment     │     │   Signal    │
+│(Google, Bing,│────▶ │  & Deduplication  │ ────▶  │    Analysis      │────▶│ Generation  │
+│ Reddit)      │      │  (Cleaner)        │        │   (FinBERT)      │     │(BUY/SELL)   │
+└──────────────┘      └───────────────────┘        └──────────────────┘     └─────────────┘
+                                                                                   │
+             ┌─────────────────────────┬─────────────────────────┬─────────────────┘
+             ▼                         ▼                         ▼
+    ┌────────────────┐        ┌────────────────┐        ┌────────────────┐
+    │ REST API       │        │ CLI Pipeline   │        │ Dashboard      │
+    │ (Flask + CSV)  │        │ (Terminal)     │        │ (Streamlit)    │
+    └────────────────┘        └────────────────┘        └────────────────┘
 ```
 
 The system follows a modular pipeline:
 
-1. **Data Collection** — Fetches financial news via NewsAPI (or uses built-in sample data)
-2. **Preprocessing** — Cleans, deduplicates, and formats article text
-3. **Sentiment Analysis** — Classifies each article using FinBERT with confidence scores
-4. **Aggregation** — Computes weighted-average sentiment across all articles
-5. **Signal Generation** — Produces BUY / SELL / HOLD trading signals
-6. **Visualization** — Interactive Streamlit dashboard with charts and metrics
+1. **Smart Query Expansion** — Enhances user queries by detecting companies and tickers (e.g., "tesla" -> "Tesla TSLA stock earnings revenue")
+2. **Data Collection** — Fetches financial news via NewsAPI or dynamic web scraping (Google News, Bing, Reddit)
+3. **Preprocessing** — Cleans HTML, deduplicates, and formats article text
+4. **Sentiment Analysis** — Classifies each article using FinBERT with confidence scores
+5. **Aggregation** — Computes weighted-average sentiment across all articles
+6. **Signal Generation** — Produces BUY / SELL / HOLD trading signals
 
 ---
 
@@ -29,13 +36,18 @@ The system follows a modular pipeline:
 
 ```
 sentimental-analysis/
-├── config.py               # Configuration, thresholds, sample data
-├── data_collector.py        # NewsAPI data collection + fallback
-├── sentiment_analyzer.py    # FinBERT sentiment engine
-├── signal_generator.py      # Aggregation + trading signal logic
-├── dashboard.py             # Streamlit visualization dashboard
-├── main.py                  # CLI pipeline entry point
-├── requirements.txt         # Python dependencies
+├── config.py               # Configuration, API keys, scraper settings
+├── scraper.py              # Multi-source concurrent web scraper
+├── data_cleaner.py         # HTML stripping and deduplication
+├── csv_generator.py        # Pandas-based CSV export
+├── api.py                  # Flask REST API server
+├── data_collector.py       # NewsAPI data collection (Legacy/CLI)
+├── sentiment_analyzer.py   # FinBERT sentiment engine
+├── signal_generator.py     # Aggregation + trading signal logic
+├── query_generator.py      # Smart query expansion logic
+├── dashboard.py            # Streamlit visualization dashboard
+├── main.py                 # CLI pipeline entry point
+├── requirements.txt        # Python dependencies
 └── README.md
 ```
 
@@ -60,6 +72,31 @@ pip install -r requirements.txt
 
 > **Note:** FinBERT (~500 MB) downloads automatically on first run. No GPU required — it runs on CPU as well.
 
+---
+
+### Running the REST API (New!)
+
+The system provides a background-processed REST API with CSV export.
+
+```bash
+python api.py
+```
+
+The server runs on `http://localhost:5000`.
+
+**Endpoints:**
+1. `POST /search`
+   ```bash
+   curl -X POST http://localhost:5000/search -H "Content-Type: application/json" -d "{\"query\": \"tesla\"}"
+   # Returns a job_id immediately
+   ```
+2. `GET /results?job_id=<job_id>`
+   Poll this endpoint to get the processing status. Once complete, it returns the sentiment summary and analyzed articles.
+3. `GET /download?job_id=<job_id>`
+   Downloads the generated CSV file containing all scraped and analyzed data.
+
+---
+
 ### Running the CLI Pipeline
 
 ```bash
@@ -81,6 +118,8 @@ This runs the full pipeline and prints a formatted report to the terminal:
 ╚══════════════════════════════════════════════════╝
 ```
 
+---
+
 ### Launching the Dashboard
 
 ```bash
@@ -94,7 +133,6 @@ Opens an interactive dashboard at `http://localhost:8501` with:
 - **Scores by Article** — Horizontal bar chart of per-article sentiment
 - **Sentiment Over Time** — Timeline scatter plot
 - **Article Details** — Individual cards with source, label, confidence
-- **Performance Metrics** — Latency, throughput, thresholds
 
 ---
 
@@ -104,21 +142,12 @@ All settings are in `config.py`:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `NEWS_API_KEY` | `""` (empty) | Your [NewsAPI](https://newsapi.org/) key for live data |
+| `SCRAPER_MAX_RESULTS_PER_SOURCE` | `20` | Max results to scrape per source |
+| `API_PORT` | `5000` | Flask API port |
 | `FINBERT_MODEL` | `ProsusAI/finbert` | Hugging Face model identifier |
 | `USE_FINBERT` | `True` | Set `False` to use TextBlob fallback |
 | `BUY_THRESHOLD` | `0.15` | Aggregate score above this → BUY |
 | `SELL_THRESHOLD` | `-0.15` | Aggregate score below this → SELL |
-| `MAX_ARTICLES` | `50` | Max articles to fetch from NewsAPI |
-
-### Using Live Data
-
-1. Get a free API key from [newsapi.org](https://newsapi.org/)
-2. Set it in `config.py`:
-   ```python
-   NEWS_API_KEY = "your_api_key_here"
-   ```
-3. Run the pipeline — it will fetch real financial news automatically
 
 ---
 
@@ -134,7 +163,6 @@ All settings are in `config.py`:
 ### TextBlob (Fallback)
 
 - Lightweight, rule-based sentiment analysis
-- No model download required
 - Automatically used if FinBERT fails to load
 
 ---
@@ -153,26 +181,16 @@ Each article's sentiment score is weighted by its confidence value before averag
 
 ---
 
-## 📈 Performance Metrics
-
-The system tracks:
-
-- **Sentiment Accuracy** — via FinBERT confidence scores
-- **Processing Latency** — time per article and total pipeline time
-- **Throughput** — articles processed per second
-- **Aggregation Latency** — signal generation time
-
----
-
 ## 🛠️ Tech Stack
 
 | Component | Technology |
 |-----------|-----------|
 | Sentiment Model | FinBERT (Hugging Face Transformers) |
-| Deep Learning | PyTorch |
-| Data Collection | NewsAPI + Requests |
+| Web Scraping | BeautifulSoup, feedparser, requests |
+| REST API | Flask |
 | Visualization | Streamlit + Plotly |
-| Data Processing | Pandas + NumPy |
+| Data Processing | Pandas |
+| Deep Learning | PyTorch |
 | Fallback NLP | TextBlob |
 
 ---
